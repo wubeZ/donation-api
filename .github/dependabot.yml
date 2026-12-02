@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Types must match the Node version the app runs on (24, see .nvmrc).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       dev-dependencies:
         dependency-type: development
@@ -14,10 +18,20 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Stay on Node 24 LTS. Moving to a new major also means .nvmrc,
+      # engines, @types/node and the tsconfig base, so do it by hand.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Odd nginx minors (1.31, 1.33) are mainline, not stable. This also
+      # skips the next stable minor, so bump that by hand.
+      - dependency-name: nginx
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
