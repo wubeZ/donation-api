@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler, type Request, type Response } from 'express';
 import { body, validationResult } from 'express-validator';
+import { donationFromSession } from './donations.ts';
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
 import type { Mailer } from './services/mailer.ts';
@@ -31,22 +32,28 @@ export function createApp(deps: AppDeps): express.Express {
     }
 
     switch (event.type) {
-      case 'payment_intent.succeeded': {
-        const { amount, metadata } = event.data.object;
-        const donorName = metadata.donorName ?? '';
-        const donorEmail = metadata.donorEmail ?? '';
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        const donation = donationFromSession(event.data.object);
+        if (!donation) {
+          logger.info({ sessionId: event.data.object.id }, 'Payment pending, waiting for Stripe');
+          break;
+        }
         try {
-          await ledger.append({ donorName, donorEmail, amount });
+          await ledger.append(donation);
         } catch (err) {
           logger.error({ err }, 'Failed to save donation to the ledger');
         }
         try {
-          await mailer.sendReceipt({ to: donorEmail, amount });
+          await mailer.sendReceipt({ to: donation.donorEmail, amount: donation.amountCents });
         } catch (err) {
           logger.error({ err }, 'Failed to send receipt');
         }
         break;
       }
+      case 'checkout.session.async_payment_failed':
+        logger.warn({ sessionId: event.data.object.id }, 'Delayed payment failed');
+        break;
       default:
         logger.debug({ type: event.type }, 'Ignored webhook event');
     }

@@ -47,7 +47,6 @@ export function createStripePayments(options: {
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
         customer_email: input.donorEmail,
-        client_reference_id: input.donorName,
         metadata: { donorName: input.donorName, donorEmail: input.donorEmail },
       });
       return { id: session.id, url: session.url };
