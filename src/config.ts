@@ -17,6 +17,17 @@ const schema = z
     PORT: z.coerce.number().int().positive().default(8000),
     PUBLIC_URL: z.url().default('http://localhost:8000'),
     ORG_NAME: z.string().min(1).default('Example Charity'),
+    ALLOWED_ORIGINS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url())),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     CURRENCY: z.enum(['usd', 'eur', 'gbp', 'cad', 'aud']).default('usd'),
 
     STRIPE_SECRET_KEY: required().regex(

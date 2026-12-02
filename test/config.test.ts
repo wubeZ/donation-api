@@ -61,3 +61,20 @@ describe('loadConfig', () => {
     expect(config.env.SMTP_USER).toBeUndefined();
   });
 });
+
+describe('ALLOWED_ORIGINS', () => {
+  it('splits a comma-separated list', () => {
+    const config = loadConfig({
+      ...minimal,
+      ALLOWED_ORIGINS: 'https://a.example, https://b.example',
+    });
+
+    expect(config.env.ALLOWED_ORIGINS).toEqual(['https://a.example', 'https://b.example']);
+  });
+
+  it('rejects an entry that is not a URL', () => {
+    expect(() => loadConfig({ ...minimal, ALLOWED_ORIGINS: 'a.example' })).toThrow(
+      /ALLOWED_ORIGINS/,
+    );
+  });
+});
