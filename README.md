@@ -17,7 +17,11 @@ These screenshots come from one real test-mode donation, run with this repo's `m
 | 3. Back on the site | 4. Receipt email (in Mailpit) |
 | <img src="docs/images/success.png" alt="Thank-you page showing the payment reference" width="380"> | <img src="docs/images/receipt.png" alt="Receipt email: Dear Ada Lovelace, we received your donation of $25.00" width="380"> |
 
-The same donation in the Google Sheet:
+The same donation in the Google Sheet. The API created the `Donations` tab and its header row on first use.
+
+<img src="docs/images/sheet.png" alt="Google Sheet with a Donations tab: header row and one row for Ada Lovelace, 25 USD, with the receipt time" width="760">
+
+The full values, since the sheet cuts off the longer cells:
 
 | Date | Checkout session | Donor name | Donor email | Amount | Currency | Receipt sent at |
 | --- | --- | --- | --- | --- | --- | --- |
