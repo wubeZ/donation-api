@@ -228,7 +228,11 @@ GitHub Actions runs lint, type-check, all tests, the build and `npm audit` on ev
 3. Set `PUBLIC_URL` to your domain, and the `SMTP_*` and `MAIL_FROM` variables to your email provider.
 4. Run `make up` behind a TLS-terminating proxy or load balancer. The bundled nginx listens on plain HTTP port 8080.
 
-The duplicate-delivery lock is per process. Running several API replicas is safe for Stripe's sequential retries, but two replicas receiving the same event at the same moment could both write a row.
+## Known limitations
+
+- The lock that stops two copies of the same event from running at once is per process. A single server, or several servers receiving Stripe's normal one-at-a-time retries, records each donation once. Two servers receiving the same event at the same moment could both write a row. Fixing that needs a shared store such as Redis or a database.
+- If Stripe sends a paid session with no donor email, the webhook answers 500 and Stripe keeps retrying for up to 3 days. The bundled donate page always collects an email, so this only happens with sessions created some other way.
+- The ledger finds earlier rows by reading the session id column of the sheet. That is fine for thousands of donations. Past that, a database is the better ledger.
 
 ## Project layout
 
