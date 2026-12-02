@@ -1,40 +1,56 @@
 import { createApp } from './app.ts';
+import { ConfigError, loadConfig } from './config.ts';
 import { createLogger } from './logger.ts';
-import { createGoogleSheetsLedger } from './services/ledger.ts';
+import { createGoogleSheetsLedger, createMemoryLedger } from './services/ledger.ts';
 import { createSmtpMailer } from './services/mailer.ts';
 import { createStripePayments } from './services/payments.ts';
 
-const env = process.env;
-const logger = createLogger({
-  level: env.LOG_LEVEL ?? 'info',
-  pretty: env.NODE_ENV === 'development',
-});
+let config: ReturnType<typeof loadConfig>;
+try {
+  config = loadConfig(process.env);
+} catch (err) {
+  if (!(err instanceof ConfigError)) throw err;
+  console.error(err.message);
+  process.exit(1);
+}
+const { env } = config;
+
+const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+
+if (env.STRIPE_SECRET_KEY.includes('_live_')) {
+  logger.warn('Using a live Stripe key. Real cards will be charged.');
+}
+if (!config.google) {
+  logger.warn('Google Sheets is not configured. Donations are kept in memory only.');
+}
 
 const app = createApp({
   logger,
   payments: createStripePayments({
-    secretKey: env.STRIPE_SECRET_KEY ?? '',
-    webhookSecret: env.WEBHOOK_SECRET_KEY ?? '',
+    secretKey: env.STRIPE_SECRET_KEY,
+    webhookSecret: env.STRIPE_WEBHOOK_SECRET,
   }),
-  ledger: createGoogleSheetsLedger({
-    clientEmail: env.CLIENT_EMAIL ?? '',
-    privateKey: env.PRIVATE_KEY ?? '',
-    spreadsheetId: env.SPREADSHEET_ID ?? '',
-    tab: 'info',
-  }),
+  ledger: config.google ? createGoogleSheetsLedger(config.google) : createMemoryLedger(),
   mailer: createSmtpMailer({
-    host: env.SMTP_HOST ?? 'localhost',
-    port: Number(env.SMTP_PORT ?? 1025),
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
     user: env.SMTP_USER,
     password: env.SMTP_PASS,
-    from: env.MAIL_FROM ?? 'donations@example.org',
-    orgName: env.ORG_NAME ?? 'Example Charity',
+    from: env.MAIL_FROM,
+    orgName: env.ORG_NAME,
   }),
-  successUrl: env.SUCCESS_URL ?? '',
-  cancelUrl: env.CANCEL_URL ?? '',
+  currency: env.CURRENCY,
+  successUrl: config.successUrl,
+  cancelUrl: config.cancelUrl,
 });
 
-const port = Number(env.SERVER_PORT ?? 8000);
-app.listen(port, () => {
-  logger.info({ port }, 'Server listening');
+const server = app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT, publicUrl: env.PUBLIC_URL }, 'Server listening');
 });
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    logger.info({ signal }, 'Shutting down');
+    server.close(() => process.exit(0));
+  });
+}
