@@ -1,5 +1,8 @@
 import { fileURLToPath } from 'node:url';
+import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
 import { donationFromSession, recordDonation } from './donations.ts';
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
@@ -18,6 +21,12 @@ export interface AppDeps {
   orgName: string;
   /** True with a sk_test_ key. The donate page then shows the test card number. */
   testMode: boolean;
+  /** Other sites allowed to call POST /create from a browser. The bundled page needs none. */
+  allowedOrigins?: string[];
+  /** Number of proxies in front of the app, so rate limiting sees the real client IP. */
+  trustProxy?: number;
+  /** Requests to POST /create allowed per IP every 15 minutes. */
+  createLimit?: number;
   successUrl: string;
   cancelUrl: string;
 }
@@ -25,6 +34,9 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): express.Express {
   const { payments, ledger, mailer, logger } = deps;
   const app = express();
+  app.set('trust proxy', deps.trustProxy ?? 0);
+  app.disable('x-powered-by');
+  app.use(helmet());
 
   // Stripe signs the exact bytes it sends, so this route needs the raw body.
   // It must be registered before express.json(), which would consume and parse it.
@@ -61,7 +73,17 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.use(express.json());
 
-  app.post('/create', async (req, res) => {
+  const createLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: deps.createLimit ?? 20,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many donation attempts. Try again in a few minutes.' },
+  });
+  const allowedOrigins = deps.allowedOrigins ?? [];
+  app.options('/create', cors({ origin: allowedOrigins }));
+
+  app.post('/create', cors({ origin: allowedOrigins }), createLimiter, async (req, res) => {
     const parsed = createDonationBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({

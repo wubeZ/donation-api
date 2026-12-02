@@ -42,6 +42,8 @@ const app = createApp({
   currency: env.CURRENCY,
   orgName: env.ORG_NAME,
   testMode: env.STRIPE_SECRET_KEY.includes('_test_'),
+  allowedOrigins: env.ALLOWED_ORIGINS,
+  trustProxy: env.TRUST_PROXY,
   successUrl: config.successUrl,
   cancelUrl: config.cancelUrl,
 });
