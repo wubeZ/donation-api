@@ -1,6 +1,5 @@
-import nodeMailer from 'nodemailer'
-import '../common/env.js'
-import logger from '../common/logger.js'
+import nodeMailer from 'nodemailer';
+import logger from '../common/logger.ts';
 
 const transporter = nodeMailer.createTransport({
   service: 'Gmail',
@@ -8,13 +7,15 @@ const transporter = nodeMailer.createTransport({
   secure: true,
   auth: {
     user: process.env.EMAIL,
-    pass: process.env.EMAIL_PASSWORD
-  }
-})
+    pass: process.env.EMAIL_PASSWORD,
+  },
+});
 
-const sendMail = async (credentials) => {
+type Credentials = { to: string; intent: string; amount: number };
+
+const sendMail = async (credentials: Credentials) => {
   try {
-    let info = await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: process.env.EMAIL,
       to: credentials.to,
       subject: credentials.intent,
@@ -33,12 +34,12 @@ const sendMail = async (credentials) => {
                   <p style="font-size: 16px;">Your Organization</p>
                 </div>
               </div>
-            </div>`
-    })
-    return info
+            </div>`,
+    });
+    return info;
   } catch (error) {
-    logger.error({ issue: 'email service down', error })
+    logger.error({ issue: 'email service down', error });
   }
-}
+};
 
 export default sendMail;
