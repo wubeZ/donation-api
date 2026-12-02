@@ -57,3 +57,15 @@ describe('POST /create', () => {
     expect(res.text).not.toContain('Stripe is down');
   });
 });
+
+describe('POST /create with a malformed body', () => {
+  it('returns 400, not 500', async () => {
+    const res = await request(testApp().app)
+      .post('/create')
+      .set('content-type', 'application/json')
+      .send('{"donorName": ');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Invalid request body' });
+  });
+});
