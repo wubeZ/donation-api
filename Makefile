@@ -1,20 +1,26 @@
-run:
-	docker-compose up -d
+.PHONY: dev up down logs webhook-secret test check
 
-stop:
-	docker-compose down
+# Full local stack: API, nginx, Mailpit and the Stripe CLI forwarding webhooks.
+dev:
+	docker compose --profile dev up --build
 
-kill:
-	docker-compose down -v --remove-orphans
+# API and nginx only, using the SMTP server from .env.
+up:
+	docker compose up --build -d
 
-restart:
-	docker-compose restart
+down:
+	docker compose --profile dev down --remove-orphans
 
 logs:
-	docker-compose logs -f
+	docker compose --profile dev logs -f
 
-build:
-	docker-compose build
+# Prints the whsec_ secret that `stripe listen` signs events with. Put it in .env.
+webhook-secret:
+	docker compose run --rm --no-deps stripe-cli listen --print-secret
 
+test:
+	npm test
+
+# Everything CI runs.
 check:
-	docker-compose ps
+	npm run lint && npm run typecheck && npm test && npm run build
