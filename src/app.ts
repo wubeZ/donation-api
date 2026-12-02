@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express';
-import { donationFromSession } from './donations.ts';
+import { donationFromSession, recordDonation } from './donations.ts';
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
 import type { Mailer } from './services/mailer.ts';
@@ -39,16 +39,7 @@ export function createApp(deps: AppDeps): express.Express {
           logger.info({ sessionId: event.data.object.id }, 'Payment pending, waiting for Stripe');
           break;
         }
-        try {
-          await ledger.append(donation);
-        } catch (err) {
-          logger.error({ err }, 'Failed to save donation to the ledger');
-        }
-        try {
-          await mailer.sendReceipt({ to: donation.donorEmail, amount: donation.amountCents });
-        } catch (err) {
-          logger.error({ err }, 'Failed to send receipt');
-        }
+        await recordDonation(donation, { ledger, mailer, logger });
         break;
       }
       case 'checkout.session.async_payment_failed':

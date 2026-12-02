@@ -1,8 +1,7 @@
 import { pino } from 'pino';
 import Stripe from 'stripe';
 import { type AppDeps, createApp } from '../src/app.ts';
-import type { Donation } from '../src/donations.ts';
-import type { DonationLedger } from '../src/services/ledger.ts';
+import { createMemoryLedger } from '../src/services/ledger.ts';
 import type { Mailer, Receipt } from '../src/services/mailer.ts';
 import { type CheckoutInput, createStripePayments } from '../src/services/payments.ts';
 
@@ -20,25 +19,30 @@ export function signedEvent(event: object): { payload: string; signature: string
   return { payload, signature };
 }
 
+/** A mailer that records receipts and fails the next `failures` sends. */
+export function fakeMailer() {
+  const mailer: Mailer & { receipts: Receipt[]; failures: number } = {
+    receipts: [],
+    failures: 0,
+    async sendReceipt(receipt) {
+      if (mailer.failures > 0) {
+        mailer.failures--;
+        throw new Error('SMTP unavailable');
+      }
+      mailer.receipts.push(receipt);
+    },
+  };
+  return mailer;
+}
+
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const realPayments = createStripePayments({
     secretKey: 'sk_test_unused',
     webhookSecret: WEBHOOK_SECRET,
   });
   const checkoutCalls: CheckoutInput[] = [];
-  const rows: Donation[] = [];
-  const receipts: Receipt[] = [];
-
-  const ledger: DonationLedger = {
-    async append(row) {
-      rows.push(row);
-    },
-  };
-  const mailer: Mailer = {
-    async sendReceipt(receipt) {
-      receipts.push(receipt);
-    },
-  };
+  const ledger = createMemoryLedger();
+  const mailer = fakeMailer();
 
   const app = createApp({
     payments: {
@@ -56,7 +60,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ...overrides,
   });
 
-  return { app, checkoutCalls, rows, receipts };
+  return { app, checkoutCalls, ledger, mailer };
 }
 
 /** A checkout.session.completed event shaped like the ones Stripe sends. */
