@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 export type { Stripe };
 
 export interface CheckoutInput {
-  unitAmount: number;
+  amountCents: number;
   currency: string;
   donorName: string;
   donorEmail: string;
@@ -39,7 +39,7 @@ export function createStripePayments(options: {
             price_data: {
               currency: input.currency,
               product_data: { name: 'Donation' },
-              unit_amount: input.unitAmount,
+              unit_amount: input.amountCents,
             },
             quantity: 1,
           },
