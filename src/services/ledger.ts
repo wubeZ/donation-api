@@ -50,11 +50,41 @@ export function createGoogleSheetsLedger(options: {
     key: options.privateKey,
     scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
-  const values = sheets({ version: 'v4', auth: client }).spreadsheets.values;
+  const spreadsheets = sheets({ version: 'v4', auth: client }).spreadsheets;
+  const values = spreadsheets.values;
   const { spreadsheetId, tab } = options;
+
+  // Creates the tab and header row on first use, so a blank spreadsheet works as is.
+  let ready: Promise<void> | undefined;
+  const ensureReady = () => {
+    ready ??= (async () => {
+      const meta = await spreadsheets.get({ spreadsheetId, fields: 'sheets.properties.title' });
+      const titles = meta.data.sheets?.map((s) => s.properties?.title) ?? [];
+      if (!titles.includes(tab)) {
+        await spreadsheets.batchUpdate({
+          spreadsheetId,
+          requestBody: { requests: [{ addSheet: { properties: { title: tab } } }] },
+        });
+      }
+      const header = await values.get({ spreadsheetId, range: `${tab}!A1:G1` });
+      if (!header.data.values?.length) {
+        await values.update({
+          spreadsheetId,
+          range: `${tab}!A1:G1`,
+          valueInputOption: 'RAW',
+          requestBody: { values: [HEADER] },
+        });
+      }
+    })().catch((err) => {
+      ready = undefined;
+      throw err;
+    });
+    return ready;
+  };
 
   return {
     async find(sessionId) {
+      await ensureReady();
       const res = await values.get({ spreadsheetId, range: `${tab}!B:G` });
       const rows = res.data.values ?? [];
       const index = rows.findIndex((r) => r[0] === sessionId);
@@ -63,15 +93,7 @@ export function createGoogleSheetsLedger(options: {
     },
 
     async append(donation) {
-      const existing = await values.get({ spreadsheetId, range: `${tab}!A1:G1` });
-      if (!existing.data.values?.length) {
-        await values.update({
-          spreadsheetId,
-          range: `${tab}!A1:G1`,
-          valueInputOption: 'RAW',
-          requestBody: { values: [HEADER] },
-        });
-      }
+      await ensureReady();
       // RAW stops the Sheets API from evaluating donor input such as "=HYPERLINK(...)".
       const res = await values.append({
         spreadsheetId,
