@@ -32,7 +32,7 @@ describe('completed checkout', () => {
         expect.any(String),
       ],
     ]);
-    expect(mailer.receipts.map((r) => r.to)).toEqual(['ada@example.com']);
+    expect(mailer.receipts.map((r) => r.donorEmail)).toEqual(['ada@example.com']);
   });
 
   it('waits when the payment is still pending', async () => {

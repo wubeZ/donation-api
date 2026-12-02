@@ -75,7 +75,7 @@ async function recordOnce(donation: Donation, { ledger, mailer, logger }: Record
     log.info('Receipt already sent');
     return;
   }
-  await mailer.sendReceipt({ to: donation.donorEmail, amount: donation.amountCents });
+  await mailer.sendReceipt(donation);
   await ledger.markReceiptSent(entry, new Date());
   log.info('Receipt sent');
 }

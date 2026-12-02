@@ -1,8 +1,9 @@
 import { pino } from 'pino';
 import Stripe from 'stripe';
 import { type AppDeps, createApp } from '../src/app.ts';
+import type { Donation } from '../src/donations.ts';
 import { createMemoryLedger } from '../src/services/ledger.ts';
-import type { Mailer, Receipt } from '../src/services/mailer.ts';
+import type { Mailer } from '../src/services/mailer.ts';
 import { type CheckoutInput, createStripePayments } from '../src/services/payments.ts';
 
 export const WEBHOOK_SECRET = 'whsec_test_only_not_a_real_secret';
@@ -21,15 +22,15 @@ export function signedEvent(event: object): { payload: string; signature: string
 
 /** A mailer that records receipts and fails the next `failures` sends. */
 export function fakeMailer() {
-  const mailer: Mailer & { receipts: Receipt[]; failures: number } = {
+  const mailer: Mailer & { receipts: Donation[]; failures: number } = {
     receipts: [],
     failures: 0,
-    async sendReceipt(receipt) {
+    async sendReceipt(donation) {
       if (mailer.failures > 0) {
         mailer.failures--;
         throw new Error('SMTP unavailable');
       }
-      mailer.receipts.push(receipt);
+      mailer.receipts.push(donation);
     },
   };
   return mailer;

@@ -1,7 +1,7 @@
 import { createApp } from './app.ts';
 import { createLogger } from './logger.ts';
 import { createGoogleSheetsLedger } from './services/ledger.ts';
-import { createGmailMailer } from './services/mailer.ts';
+import { createSmtpMailer } from './services/mailer.ts';
 import { createStripePayments } from './services/payments.ts';
 
 const env = process.env;
@@ -22,7 +22,14 @@ const app = createApp({
     spreadsheetId: env.SPREADSHEET_ID ?? '',
     tab: 'info',
   }),
-  mailer: createGmailMailer({ user: env.EMAIL ?? '', password: env.EMAIL_PASSWORD ?? '' }),
+  mailer: createSmtpMailer({
+    host: env.SMTP_HOST ?? 'localhost',
+    port: Number(env.SMTP_PORT ?? 1025),
+    user: env.SMTP_USER,
+    password: env.SMTP_PASS,
+    from: env.MAIL_FROM ?? 'donations@example.org',
+    orgName: env.ORG_NAME ?? 'Example Charity',
+  }),
   successUrl: env.SUCCESS_URL ?? '',
   cancelUrl: env.CANCEL_URL ?? '',
 });
