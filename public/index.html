@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Donate</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/donate.js" defer></script>
+  </head>
+  <body>
+    <main class="card">
+      <p class="test-banner" id="test-banner" hidden>
+        Test mode. Pay with card <code>4242 4242 4242 4242</code>, any future date and any CVC.
+      </p>
+      <p class="notice" id="canceled" hidden>Checkout was canceled. Nothing was charged.</p>
+
+      <h1>Support <span data-org>our work</span></h1>
+      <p class="lede">Your donation is processed securely by Stripe. You'll get a receipt by email.</p>
+
+      <form id="donate" novalidate>
+        <fieldset class="amounts">
+          <legend>Amount (<span data-currency>USD</span>)</legend>
+          <label><input type="radio" name="preset" value="10"> <span>10</span></label>
+          <label><input type="radio" name="preset" value="25" checked> <span>25</span></label>
+          <label><input type="radio" name="preset" value="50"> <span>50</span></label>
+          <label><input type="radio" name="preset" value="100"> <span>100</span></label>
+        </fieldset>
+
+        <label class="field">
+          Or enter an amount
+          <input name="amount" inputmode="decimal" placeholder="25.00" autocomplete="off">
+        </label>
+        <label class="field">
+          Your name
+          <input name="donorName" required maxlength="100" autocomplete="name">
+        </label>
+        <label class="field">
+          Email for your receipt
+          <input name="donorEmail" type="email" required autocomplete="email">
+        </label>
+
+        <p class="error" id="error" role="alert" hidden></p>
+        <button type="submit">Continue to payment</button>
+      </form>
+    </main>
+  </body>
+</html>

@@ -40,6 +40,8 @@ const app = createApp({
     orgName: env.ORG_NAME,
   }),
   currency: env.CURRENCY,
+  orgName: env.ORG_NAME,
+  testMode: env.STRIPE_SECRET_KEY.includes('_test_'),
   successUrl: config.successUrl,
   cancelUrl: config.cancelUrl,
 });
