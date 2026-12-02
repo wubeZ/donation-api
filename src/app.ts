@@ -11,6 +11,7 @@ export interface AppDeps {
   ledger: DonationLedger;
   mailer: Mailer;
   logger: Logger;
+  currency: string;
   successUrl: string;
   cancelUrl: string;
 }
@@ -65,7 +66,7 @@ export function createApp(deps: AppDeps): express.Express {
     const { donorName, donorEmail, amount } = parsed.data;
     const session = await payments.createCheckoutSession({
       amountCents: amount,
-      currency: 'usd',
+      currency: deps.currency,
       donorName,
       donorEmail,
       successUrl: deps.successUrl,

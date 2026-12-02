@@ -56,6 +56,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ledger,
     mailer,
     logger: pino({ level: 'silent' }),
+    currency: 'usd',
     successUrl: 'http://localhost/success',
     cancelUrl: 'http://localhost/cancel',
     ...overrides,
