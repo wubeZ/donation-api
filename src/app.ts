@@ -18,33 +18,8 @@ export function createApp(deps: AppDeps): express.Express {
   const { payments, ledger, mailer, logger } = deps;
   const app = express();
 
-  app.use(express.json());
-
-  app.post(
-    '/create',
-    body('donorName').trim().isLength({ min: 1 }).withMessage('Donor name is required'),
-    body('donorEmail').trim().isEmail().withMessage('Invalid email format'),
-    body('amount').trim().isFloat({ min: 1 }).withMessage('Invalid amount'),
-    async (req: Request, res: Response) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        res.status(400).json({ errors: errors.array() });
-        return;
-      }
-      const { donorName, donorEmail, amount } = req.body;
-      const session = await payments.createCheckoutSession({
-        unitAmount: amount * 100,
-        currency: 'usd',
-        donorName,
-        donorEmail,
-        successUrl: deps.successUrl,
-        cancelUrl: deps.cancelUrl,
-      });
-      logger.info({ sessionId: session.id }, 'Created checkout session');
-      res.json({ checkoutSessionId: session.id, checkoutUrl: session.url });
-    },
-  );
-
+  // Stripe signs the exact bytes it sends, so this route needs the raw body.
+  // It must be registered before express.json(), which would consume and parse it.
   app.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
     let event: ReturnType<Payments['constructEvent']>;
     try {
@@ -78,6 +53,33 @@ export function createApp(deps: AppDeps): express.Express {
 
     res.json({ received: true });
   });
+
+  app.use(express.json());
+
+  app.post(
+    '/create',
+    body('donorName').trim().isLength({ min: 1 }).withMessage('Donor name is required'),
+    body('donorEmail').trim().isEmail().withMessage('Invalid email format'),
+    body('amount').trim().isFloat({ min: 1 }).withMessage('Invalid amount'),
+    async (req: Request, res: Response) => {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        res.status(400).json({ errors: errors.array() });
+        return;
+      }
+      const { donorName, donorEmail, amount } = req.body;
+      const session = await payments.createCheckoutSession({
+        unitAmount: amount * 100,
+        currency: 'usd',
+        donorName,
+        donorEmail,
+        successUrl: deps.successUrl,
+        cancelUrl: deps.cancelUrl,
+      });
+      logger.info({ sessionId: session.id }, 'Created checkout session');
+      res.json({ checkoutSessionId: session.id, checkoutUrl: session.url });
+    },
+  );
 
   app.get('/', (_req, res) => {
     res.json({ status: 'ok' });
