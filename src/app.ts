@@ -1,10 +1,10 @@
-import express, { type ErrorRequestHandler, type Request, type Response } from 'express';
-import { body, validationResult } from 'express-validator';
+import express, { type ErrorRequestHandler } from 'express';
 import { donationFromSession } from './donations.ts';
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
 import type { Mailer } from './services/mailer.ts';
 import type { Payments } from './services/payments.ts';
+import { createDonationBody } from './validation.ts';
 
 export interface AppDeps {
   payments: Payments;
@@ -63,30 +63,26 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.use(express.json());
 
-  app.post(
-    '/create',
-    body('donorName').trim().isLength({ min: 1 }).withMessage('Donor name is required'),
-    body('donorEmail').trim().isEmail().withMessage('Invalid email format'),
-    body('amount').trim().isFloat({ min: 1 }).withMessage('Invalid amount'),
-    async (req: Request, res: Response) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        res.status(400).json({ errors: errors.array() });
-        return;
-      }
-      const { donorName, donorEmail, amount } = req.body;
-      const session = await payments.createCheckoutSession({
-        unitAmount: amount * 100,
-        currency: 'usd',
-        donorName,
-        donorEmail,
-        successUrl: deps.successUrl,
-        cancelUrl: deps.cancelUrl,
+  app.post('/create', async (req, res) => {
+    const parsed = createDonationBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        errors: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
       });
-      logger.info({ sessionId: session.id }, 'Created checkout session');
-      res.json({ checkoutSessionId: session.id, checkoutUrl: session.url });
-    },
-  );
+      return;
+    }
+    const { donorName, donorEmail, amount } = parsed.data;
+    const session = await payments.createCheckoutSession({
+      amountCents: amount,
+      currency: 'usd',
+      donorName,
+      donorEmail,
+      successUrl: deps.successUrl,
+      cancelUrl: deps.cancelUrl,
+    });
+    logger.info({ sessionId: session.id, amountCents: amount }, 'Created checkout session');
+    res.json({ checkoutSessionId: session.id, checkoutUrl: session.url });
+  });
 
   app.get('/', (_req, res) => {
     res.json({ status: 'ok' });
