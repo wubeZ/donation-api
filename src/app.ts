@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import { donationFromSession, recordDonation } from './donations.ts';
 import type { Logger } from './logger.ts';
@@ -6,12 +7,17 @@ import type { Mailer } from './services/mailer.ts';
 import type { Payments } from './services/payments.ts';
 import { createDonationBody } from './validation.ts';
 
+const publicDir = fileURLToPath(new URL('../public', import.meta.url));
+
 export interface AppDeps {
   payments: Payments;
   ledger: DonationLedger;
   mailer: Mailer;
   logger: Logger;
   currency: string;
+  orgName: string;
+  /** True with a sk_test_ key. The donate page then shows the test card number. */
+  testMode: boolean;
   successUrl: string;
   cancelUrl: string;
 }
@@ -76,9 +82,19 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({ checkoutSessionId: session.id, checkoutUrl: session.url });
   });
 
-  app.get('/', (_req, res) => {
+  app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+
+  app.get('/info', (_req, res) => {
+    res.json({
+      orgName: deps.orgName,
+      currency: deps.currency.toUpperCase(),
+      testMode: deps.testMode,
+    });
+  });
+
+  app.use(express.static(publicDir));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
