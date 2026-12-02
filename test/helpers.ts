@@ -1,7 +1,8 @@
 import { pino } from 'pino';
 import Stripe from 'stripe';
 import { type AppDeps, createApp } from '../src/app.ts';
-import type { DonationLedger, DonationRow } from '../src/services/ledger.ts';
+import type { Donation } from '../src/donations.ts';
+import type { DonationLedger } from '../src/services/ledger.ts';
 import type { Mailer, Receipt } from '../src/services/mailer.ts';
 import { type CheckoutInput, createStripePayments } from '../src/services/payments.ts';
 
@@ -25,7 +26,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     webhookSecret: WEBHOOK_SECRET,
   });
   const checkoutCalls: CheckoutInput[] = [];
-  const rows: DonationRow[] = [];
+  const rows: Donation[] = [];
   const receipts: Receipt[] = [];
 
   const ledger: DonationLedger = {
@@ -56,4 +57,26 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
   });
 
   return { app, checkoutCalls, rows, receipts };
+}
+
+/** A checkout.session.completed event shaped like the ones Stripe sends. */
+export function checkoutCompletedEvent(session: Record<string, unknown> = {}) {
+  return {
+    id: 'evt_test_checkout',
+    object: 'event',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_123',
+        object: 'checkout.session',
+        payment_status: 'paid',
+        amount_total: 1999,
+        currency: 'usd',
+        customer_email: 'ada@example.com',
+        customer_details: { email: 'ada@example.com', name: null },
+        metadata: { donorName: 'Ada Lovelace', donorEmail: 'ada@example.com' },
+        ...session,
+      },
+    },
+  };
 }

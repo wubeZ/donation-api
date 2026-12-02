@@ -1,14 +1,9 @@
 import { auth, sheets } from '@googleapis/sheets';
-
-export interface DonationRow {
-  donorName: string;
-  donorEmail: string;
-  amount: number;
-}
+import type { Donation } from '../donations.ts';
 
 /** Where completed donations are recorded. */
 export interface DonationLedger {
-  append(row: DonationRow): Promise<void>;
+  append(donation: Donation): Promise<void>;
 }
 
 export function createGoogleSheetsLedger(options: {
@@ -25,13 +20,22 @@ export function createGoogleSheetsLedger(options: {
   const api = sheets({ version: 'v4', auth: client });
 
   return {
-    async append(row) {
+    async append(donation) {
       await api.spreadsheets.values.append({
         spreadsheetId: options.spreadsheetId,
-        range: `${options.tab}!A:D`,
+        range: `${options.tab}!A:F`,
         valueInputOption: 'USER_ENTERED',
         requestBody: {
-          values: [[new Date().toString(), row.donorName, row.donorEmail, row.amount]],
+          values: [
+            [
+              new Date().toISOString(),
+              donation.sessionId,
+              donation.donorName,
+              donation.donorEmail,
+              donation.amountCents / 100,
+              donation.currency.toUpperCase(),
+            ],
+          ],
         },
       });
     },
