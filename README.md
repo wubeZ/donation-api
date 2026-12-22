@@ -5,10 +5,7 @@
 
 An Express and TypeScript API that takes donations through Stripe Checkout. A donor fills in a short form and pays on Stripe's page, so card details never touch this server. When the payment succeeds, the API records the donation in a Google Sheet or Postgres and emails the donor a receipt.
 
-<p>
-  <img src="docs/images/donate.png" alt="Donate form with preset amounts, name and email fields" width="49%">
-  <img src="docs/images/receipt.png" alt="Receipt email: Dear Ada Lovelace, we received your donation of $25.00" width="49%">
-</p>
+![One test donation in five steps: the donate form, Stripe Checkout with the 4242 test card, the thank-you page, the receipt email, and the new row in the Google Sheet](docs/images/demo.webp)
 
 The [walkthrough](docs/walkthrough.md) follows one test donation from the form to the sheet, with every screenshot and the server logs.
 
