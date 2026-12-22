@@ -137,10 +137,11 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-    // Body parsers flag bad input (malformed JSON, too large) with a 4xx status.
-    const status = typeof err?.status === 'number' ? err.status : 500;
-    if (status >= 400 && status < 500) {
-      res.status(status).json({ error: 'Invalid request body' });
+    // Body parsers flag bad input (malformed JSON, too large) with a 4xx status
+    // and expose: true. Other errors can carry a status too, such as a 403 from
+    // the Google Sheets API, and those are server failures, not bad requests.
+    if (err?.expose === true && typeof err.status === 'number' && err.status < 500) {
+      res.status(err.status).json({ error: 'Invalid request body' });
       return;
     }
     logger.error({ err }, 'Unhandled error');

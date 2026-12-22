@@ -99,6 +99,18 @@ describe('webhook retries', () => {
     expect(mailer.receipts).toHaveLength(1);
   });
 
+  it('answers 500 when Google Sheets refuses access, not the 403 it got', async () => {
+    const { app, ledger } = testApp();
+    ledger.append = async () => {
+      throw Object.assign(new Error('The caller does not have permission'), { status: 403 });
+    };
+
+    const res = await deliver(app, checkoutCompletedEvent());
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Internal server error' });
+  });
+
   it('answers 500 when the ledger fails, so Stripe retries', async () => {
     const { app, ledger, mailer } = testApp();
     ledger.append = async () => {
