@@ -11,6 +11,10 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
     restart: unless-stopped
 
   reverse-proxy:
@@ -25,6 +29,24 @@ services:
     restart: unless-stopped
 
   # Local stand-ins, started with `docker compose --profile dev up` (or `make dev`).
+
+  # Started with `make dev-postgres`. Set DATABASE_URL in .env to use it:
+  # postgres://donations:donations@postgres:5432/donations
+  postgres:
+    image: postgres:18.1-alpine
+    profiles: [postgres]
+    environment:
+      POSTGRES_USER: donations
+      POSTGRES_PASSWORD: donations
+      POSTGRES_DB: donations
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U donations -d donations"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
 
   # Catches outgoing email. Inbox at http://localhost:8025.
   mailpit:
@@ -45,3 +67,6 @@ services:
       --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,charge.refunded
     depends_on:
       - reverse-proxy
+
+volumes:
+  postgres-data:

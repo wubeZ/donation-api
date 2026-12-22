@@ -23,7 +23,7 @@ Fixes go to the latest commit on `main`. There are no older release lines to pat
 
 ## What you're responsible for when you deploy it
 
-- Keep `.env` out of version control, and store the Stripe keys, webhook secret, Google service account key and SMTP password as secrets.
+- Keep `.env` out of version control, and store the Stripe keys, webhook secret, `DATABASE_URL`, Google service account key and SMTP password as secrets.
 - Serve the API over HTTPS. The bundled nginx listens on plain HTTP, so put it behind a proxy or load balancer that handles TLS ([Deploy](docs/deploy.md)).
 - Give the Google service account access to the donations sheet only.
 - Rotate the webhook secret in the Stripe dashboard if it leaks, and update `STRIPE_WEBHOOK_SECRET` to match.

@@ -78,3 +78,36 @@ describe('ALLOWED_ORIGINS', () => {
     );
   });
 });
+
+describe('choosing where donations are kept', () => {
+  const google = {
+    GOOGLE_CLIENT_EMAIL: 'svc@project.iam.gserviceaccount.com',
+    GOOGLE_PRIVATE_KEY: 'key',
+    GOOGLE_SHEET_ID: 'sheet123',
+  };
+
+  it('keeps donations in memory when nothing is set', () => {
+    expect(loadConfig({ ...minimal, DATABASE_URL: '' }).ledger).toBe('memory');
+  });
+
+  it('uses Google Sheets when the GOOGLE_* variables are set', () => {
+    expect(loadConfig({ ...minimal, ...google }).ledger).toBe('sheets');
+  });
+
+  it('uses Postgres when DATABASE_URL is set', () => {
+    const config = loadConfig({ ...minimal, DATABASE_URL: 'postgres://u:p@db:5432/donations' });
+    expect(config.ledger).toBe('postgres');
+  });
+
+  it('rejects a DATABASE_URL that is not a Postgres URL', () => {
+    expect(() => loadConfig({ ...minimal, DATABASE_URL: 'mysql://u:p@db/donations' })).toThrow(
+      /DATABASE_URL/,
+    );
+  });
+
+  it('rejects DATABASE_URL and Google Sheets together', () => {
+    expect(() =>
+      loadConfig({ ...minimal, ...google, DATABASE_URL: 'postgres://u:p@db:5432/donations' }),
+    ).toThrow(/not both/);
+  });
+});

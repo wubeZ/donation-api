@@ -2,7 +2,7 @@ import { auth, sheets } from '@googleapis/sheets';
 import type { Donation } from '../donations.ts';
 
 export interface LedgerEntry {
-  /** 1-based row number in the sheet. */
+  /** 1-based row number in the sheet, or the row id in Postgres. */
   row: number;
   receiptSentAt: string | null;
   /** Total refunded so far, in cents. 0 when nothing was refunded. */
@@ -19,6 +19,11 @@ export interface DonationLedger {
   markReceiptSent(entry: LedgerEntry, at: Date): Promise<void>;
   /** Stores the total refunded so far and when the latest refund happened. */
   markRefunded(entry: LedgerEntry, refundedCents: number, at: Date): Promise<void>;
+  /**
+   * Runs the task while holding a lock on one donation that every server
+   * shares. Ledgers without one rely on the per-process queue alone.
+   */
+  lock?<T>(sessionId: string, task: () => Promise<T>): Promise<T>;
 }
 
 export const HEADER = [

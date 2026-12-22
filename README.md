@@ -3,7 +3,7 @@
 [![CI](https://github.com/wubeZ/donation-api/actions/workflows/ci.yml/badge.svg)](https://github.com/wubeZ/donation-api/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An Express and TypeScript API that takes donations through Stripe Checkout. A donor fills in a short form and pays on Stripe's page, so card details never touch this server. When the payment succeeds, the API adds a row to a Google Sheet and emails the donor a receipt.
+An Express and TypeScript API that takes donations through Stripe Checkout. A donor fills in a short form and pays on Stripe's page, so card details never touch this server. When the payment succeeds, the API records the donation in a Google Sheet or Postgres and emails the donor a receipt.
 
 <p>
   <img src="docs/images/donate.png" alt="Donate form with preset amounts, name and email fields" width="49%">
@@ -16,12 +16,12 @@ The [walkthrough](docs/walkthrough.md) follows one test donation from the form t
 
 - Creates a Stripe Checkout Session for any amount from 1.00 to 999,999.99, converted to cents without float errors.
 - Checks every webhook's Stripe signature and rejects anything Stripe didn't sign.
-- Records each donation once. Retried and duplicated webhook deliveries, including two arriving at the same server together, never add a second row or send a second email.
+- Records each donation once. Retried and duplicated webhook deliveries never add a second row or send a second email. With Postgres, that holds across several servers too.
 - Waits for delayed payment methods, such as bank debits, to clear before recording them.
 - Writes refunds made in the Stripe dashboard into the donation's row, including partial refunds.
-- Writes to Google Sheets as plain text, so a donor name like `=HYPERLINK(...)` never runs as a formula. Without Sheets, it keeps donations in memory.
+- Keeps donations in Postgres or Google Sheets, or in memory for a quick try. Sheets cells are written as plain text, so a donor name like `=HYPERLINK(...)` never runs as a formula.
 - Runs in Docker Compose behind nginx, with rate limiting, security headers and config checked at startup.
-- Tests the whole flow in CI against stripe-mock and Mailpit, with no secrets.
+- Tests the whole flow in CI against stripe-mock, Mailpit and Postgres, with no secrets.
 
 ## Quick start
 
@@ -49,15 +49,16 @@ The API runs anywhere Docker runs. Switch to a live Stripe key, add a webhook en
 - [API](docs/api.md): the routes, request rules and webhook events
 - [Configuration](docs/configuration.md): every environment variable
 - [Connect Google Sheets](docs/google-sheets.md): service account setup
+- [Keep donations in Postgres](docs/postgres.md): setup, the table, and how it handles several servers
 - [Deploy](docs/deploy.md): going live with real payments
 - [Development](docs/development.md): running without Docker, tests, CI and the project layout
 - [Security](SECURITY.md): how to report a vulnerability and how the API protects payments
 
 ## Known limitations
 
-- The lock that stops two copies of one event from running at once is per process. Two servers receiving the same event at the same moment could both write a row. Fixing that needs a shared store such as Redis or a database.
+- With Google Sheets, the lock that stops two copies of one event from running at once covers one process. Two servers receiving the same event at the same moment could both write a row. Postgres shares the lock across servers, so use it for more than one server.
 - A paid session with no donor email makes the webhook answer 500, and Stripe retries for up to 3 days. The bundled page always collects an email, so this only happens with sessions created some other way.
-- The ledger finds earlier rows by reading the sheet's session id column. That works for thousands of donations. Past that, a database is the better ledger.
+- The Sheets ledger finds earlier rows by reading the sheet's session id column. That works for thousands of donations. Past that, use Postgres.
 
 ## License
 

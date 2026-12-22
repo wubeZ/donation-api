@@ -22,9 +22,23 @@ jobs:
         ports:
           - 1025:1025
           - 8025:8025
+      postgres:
+        image: postgres:18.1-alpine
+        env:
+          POSTGRES_USER: donations
+          POSTGRES_PASSWORD: donations
+          POSTGRES_DB: donations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U donations -d donations"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     env:
       STRIPE_MOCK_URL: http://localhost:12111
       MAILPIT_URL: http://localhost:8025
+      TEST_DATABASE_URL: postgres://donations:donations@localhost:5432/donations
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -46,7 +60,7 @@ jobs:
       - name: Validate compose file
         run: |
           cp .env.example .env
-          docker compose --profile dev config --quiet
+          docker compose --profile dev --profile postgres config --quiet
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:

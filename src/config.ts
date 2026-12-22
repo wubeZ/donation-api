@@ -36,6 +36,13 @@ const schema = z
     ),
     STRIPE_WEBHOOK_SECRET: required().startsWith('whsec_', 'must start with whsec_'),
 
+    DATABASE_URL: optional.pipe(
+      z
+        .string()
+        .regex(/^postgres(ql)?:\/\//, 'must start with postgres:// or postgresql://')
+        .optional(),
+    ),
+
     GOOGLE_CLIENT_EMAIL: optional,
     GOOGLE_PRIVATE_KEY: optional,
     GOOGLE_SHEET_ID: optional,
@@ -56,6 +63,13 @@ const schema = z
         message: 'set all of GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY and GOOGLE_SHEET_ID, or none',
       });
     }
+    if (env.DATABASE_URL && google.some(Boolean)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'set DATABASE_URL or the GOOGLE_* variables, not both',
+      });
+    }
   });
 
 export type Env = z.infer<typeof schema>;
@@ -64,6 +78,8 @@ export interface Config {
   env: Env;
   successUrl: string;
   cancelUrl: string;
+  /** Where donations are kept: DATABASE_URL picks Postgres, the GOOGLE_* variables pick Sheets. */
+  ledger: 'postgres' | 'sheets' | 'memory';
   /** Undefined when Google Sheets is not configured. */
   google?: { clientEmail: string; privateKey: string; spreadsheetId: string; tab: string };
 }
@@ -82,6 +98,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
 
   return {
     env,
+    ledger: env.DATABASE_URL ? 'postgres' : env.GOOGLE_CLIENT_EMAIL ? 'sheets' : 'memory',
     successUrl: `${base}/success.html?session_id={CHECKOUT_SESSION_ID}`,
     cancelUrl: `${base}/?canceled=1`,
     ...(env.GOOGLE_CLIENT_EMAIL &&

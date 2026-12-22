@@ -40,15 +40,27 @@ export interface RecordDeps {
   logger: Logger;
 }
 
-const inFlight = new Map<string, Promise<void>>();
+/** Tasks queued per Checkout Session, kept per ledger so each server has its own. */
+const queues = new WeakMap<DonationLedger, Map<string, Promise<void>>>();
 
 /**
  * Runs one task at a time per Checkout Session, so two webhook deliveries for
- * the same donation, such as a retry and a refund, never interleave.
+ * the same donation, such as a retry and a refund, never interleave. The
+ * queue covers one process. A ledger with a lock also covers other servers.
  */
-async function oneAtATime(sessionId: string, task: () => Promise<void>): Promise<void> {
+async function oneAtATime(
+  ledger: DonationLedger,
+  sessionId: string,
+  task: () => Promise<void>,
+): Promise<void> {
+  let inFlight = queues.get(ledger);
+  if (!inFlight) {
+    inFlight = new Map();
+    queues.set(ledger, inFlight);
+  }
+  const locked = () => (ledger.lock ? ledger.lock(sessionId, task) : task());
   const previous = inFlight.get(sessionId) ?? Promise.resolve();
-  const current = previous.catch(() => {}).then(task);
+  const current = previous.catch(() => {}).then(locked);
   inFlight.set(sessionId, current);
   try {
     await current;
@@ -64,7 +76,7 @@ async function oneAtATime(sessionId: string, task: () => Promise<void>): Promise
  * step fails, so the webhook answers 500 and Stripe retries.
  */
 export function recordDonation(donation: Donation, deps: RecordDeps): Promise<void> {
-  return oneAtATime(donation.sessionId, () => recordOnce(donation, deps));
+  return oneAtATime(deps.ledger, donation.sessionId, () => recordOnce(donation, deps));
 }
 
 async function recordOnce(donation: Donation, { ledger, mailer, logger }: RecordDeps) {
@@ -129,7 +141,7 @@ export async function recordRefund(refund: Refund, deps: RefundDeps): Promise<vo
     return;
   }
 
-  await oneAtATime(sessionId, async () => {
+  await oneAtATime(deps.ledger, sessionId, async () => {
     const entry = await deps.ledger.find(sessionId);
     if (!entry) {
       throw new Error(`Refund for checkout session ${sessionId}, which is not recorded yet`);

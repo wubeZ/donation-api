@@ -25,11 +25,11 @@ The tests sign webhook payloads with a test-only secret, so they exercise the re
 - input validation and the cents conversion (19.99 must become 1999, not 1998.9999999999998)
 - bad and tampered signatures
 - pending payments
-- duplicate and concurrent deliveries
+- duplicate and concurrent deliveries, including two servers sharing one Postgres database
 - a failed email being sent on Stripe's retry without a second row
 - full, partial, repeated and out-of-order refunds, and a refund that arrives before its donation
 - the receipt template, including HTML escaping of the donor's name
-- config parsing, security headers, CORS and the rate limit
+- config parsing, including which ledger it picks, security headers, CORS and the rate limit
 
 `test/integration/flow.test.ts` runs the flow through the real Stripe SDK against [stripe-mock](https://github.com/stripe/stripe-mock) and sends a real email to Mailpit. CI starts both as service containers. Locally:
 
@@ -37,6 +37,13 @@ The tests sign webhook payloads with a test-only secret, so they exercise the re
 docker run -d -p 12111:12111 stripe/stripe-mock
 docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit
 STRIPE_MOCK_URL=http://localhost:12111 MAILPIT_URL=http://localhost:8025 npm test
+```
+
+`test/integration/postgres.test.ts` runs the Postgres ledger against a real database, with each test on its own table. CI starts Postgres too. Locally:
+
+```sh
+docker run -d -p 5432:5432 -e POSTGRES_USER=donations -e POSTGRES_PASSWORD=donations postgres:18.1-alpine
+TEST_DATABASE_URL=postgres://donations:donations@localhost:5432/donations npm test
 ```
 
 GitHub Actions runs lint, type-check, all tests, the build and `npm audit` on every push and pull request. It also builds the Docker image.
@@ -54,7 +61,8 @@ src/
   validation.ts        request body schema
   services/
     payments.ts        Stripe Checkout and webhook verification
-    ledger.ts          Google Sheets ledger and in-memory ledger
+    ledger.ts          ledger interface, Google Sheets ledger and in-memory ledger
+    postgres-ledger.ts Postgres ledger with a lock shared across servers
     mailer.ts          SMTP mailer
 public/                donate page and success page
 reverse-proxy/         nginx config
