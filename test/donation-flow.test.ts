@@ -30,6 +30,8 @@ describe('completed checkout', () => {
         19.99,
         'USD',
         expect.any(String),
+        '',
+        '',
       ],
     ]);
     expect(mailer.receipts.map((r) => r.donorEmail)).toEqual(['ada@example.com']);

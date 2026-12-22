@@ -42,6 +42,8 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     webhookSecret: WEBHOOK_SECRET,
   });
   const checkoutCalls: CheckoutInput[] = [];
+  /** Payment intent id to Checkout Session id, as Stripe would look it up. */
+  const sessionsByPaymentIntent = new Map<string, string>([['pi_test_123', 'cs_test_123']]);
   const ledger = createMemoryLedger();
   const mailer = fakeMailer();
 
@@ -50,6 +52,9 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
       async createCheckoutSession(input) {
         checkoutCalls.push(input);
         return { id: 'cs_test_123', url: 'https://checkout.stripe.com/c/pay/cs_test_123' };
+      },
+      async findCheckoutSessionId(paymentIntentId) {
+        return sessionsByPaymentIntent.get(paymentIntentId) ?? null;
       },
       constructEvent: realPayments.constructEvent,
     },
@@ -64,7 +69,29 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ...overrides,
   });
 
-  return { app, checkoutCalls, ledger, mailer };
+  return { app, checkoutCalls, sessionsByPaymentIntent, ledger, mailer };
+}
+
+/** A charge.refunded event. Stripe sends the running total in amount_refunded. */
+export function chargeRefundedEvent(charge: Record<string, unknown> = {}, created = 1_798_000_000) {
+  return {
+    id: 'evt_test_refund',
+    object: 'event',
+    type: 'charge.refunded',
+    created,
+    data: {
+      object: {
+        id: 'ch_test_123',
+        object: 'charge',
+        payment_intent: 'pi_test_123',
+        amount: 1999,
+        amount_refunded: 1999,
+        currency: 'usd',
+        refunded: true,
+        ...charge,
+      },
+    },
+  };
 }
 
 /** A checkout.session.completed event shaped like the ones Stripe sends. */

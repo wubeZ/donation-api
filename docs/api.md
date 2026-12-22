@@ -39,6 +39,7 @@ Receives Stripe events. It needs the raw request body and a valid `Stripe-Signat
 | `checkout.session.completed` | Records the donation and sends the receipt if the payment is complete. Delayed methods such as bank debits arrive unpaid and wait for the next event. |
 | `checkout.session.async_payment_succeeded` | Records a delayed payment once it clears. |
 | `checkout.session.async_payment_failed` | Logs a warning. |
+| `charge.refunded` | Writes the total refunded so far and the time of the latest refund into the donation's row. Partial refunds add up, and a repeated or late event never lowers the total. If the donation isn't recorded yet, it answers 500 so Stripe retries. |
 
 ## `GET /health`
 

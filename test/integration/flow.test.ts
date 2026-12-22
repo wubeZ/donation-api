@@ -104,4 +104,18 @@ describe.skipIf(!stripeMock || !mailpit)('donation flow with stripe-mock and Mai
     expect(messages[0]?.Subject).toBe('Your $42.50 donation to Hope Foundation');
     expect(ledger.rows).toHaveLength(2);
   });
+
+  it('looks up the Checkout Session behind a refunded payment', async () => {
+    const payments = createStripePayments({
+      secretKey: 'sk_test_123',
+      webhookSecret: WEBHOOK_SECRET,
+      stripeConfig: {
+        host: stripeUrl.hostname,
+        port: Number(stripeUrl.port),
+        protocol: stripeUrl.protocol === 'https:' ? 'https' : 'http',
+      },
+    });
+
+    await expect(payments.findCheckoutSessionId('pi_test_123')).resolves.toMatch(/^cs_/);
+  });
 });

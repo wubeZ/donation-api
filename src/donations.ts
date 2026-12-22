@@ -1,7 +1,7 @@
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
 import type { Mailer } from './services/mailer.ts';
-import type { Stripe } from './services/payments.ts';
+import type { Payments, Stripe } from './services/payments.ts';
 
 export interface Donation {
   sessionId: string;
@@ -43,21 +43,28 @@ export interface RecordDeps {
 const inFlight = new Map<string, Promise<void>>();
 
 /**
+ * Runs one task at a time per Checkout Session, so two webhook deliveries for
+ * the same donation, such as a retry and a refund, never interleave.
+ */
+async function oneAtATime(sessionId: string, task: () => Promise<void>): Promise<void> {
+  const previous = inFlight.get(sessionId) ?? Promise.resolve();
+  const current = previous.catch(() => {}).then(task);
+  inFlight.set(sessionId, current);
+  try {
+    await current;
+  } finally {
+    if (inFlight.get(sessionId) === current) inFlight.delete(sessionId);
+  }
+}
+
+/**
  * Records the donation and sends the receipt, skipping whichever step a
  * previous delivery of the same event already finished. Stripe delivers
  * webhooks at least once, so this must be safe to run repeatedly. Throws if a
  * step fails, so the webhook answers 500 and Stripe retries.
  */
-export async function recordDonation(donation: Donation, deps: RecordDeps): Promise<void> {
-  // Two deliveries of the same event can arrive together; run them one at a time.
-  const previous = inFlight.get(donation.sessionId) ?? Promise.resolve();
-  const current = previous.catch(() => {}).then(() => recordOnce(donation, deps));
-  inFlight.set(donation.sessionId, current);
-  try {
-    await current;
-  } finally {
-    if (inFlight.get(donation.sessionId) === current) inFlight.delete(donation.sessionId);
-  }
+export function recordDonation(donation: Donation, deps: RecordDeps): Promise<void> {
+  return oneAtATime(donation.sessionId, () => recordOnce(donation, deps));
 }
 
 async function recordOnce(donation: Donation, { ledger, mailer, logger }: RecordDeps) {
@@ -78,4 +85,60 @@ async function recordOnce(donation: Donation, { ledger, mailer, logger }: Record
   await mailer.sendReceipt(donation);
   await ledger.markReceiptSent(entry, new Date());
   log.info('Receipt sent');
+}
+
+export interface Refund {
+  paymentIntentId: string;
+  /** Total refunded on the charge so far, in cents. Stripe sends the running total. */
+  refundedCents: number;
+  at: Date;
+}
+
+/**
+ * Pulls the refund out of a charge.refunded event. Returns null for a charge
+ * with no payment intent, which Checkout never creates.
+ */
+export function refundFromCharge(charge: Stripe.Charge, eventCreated: number): Refund | null {
+  const paymentIntentId =
+    typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+  if (!paymentIntentId) return null;
+  return {
+    paymentIntentId,
+    refundedCents: charge.amount_refunded,
+    at: new Date(eventCreated * 1000),
+  };
+}
+
+export interface RefundDeps {
+  payments: Pick<Payments, 'findCheckoutSessionId'>;
+  ledger: DonationLedger;
+  logger: Logger;
+}
+
+/**
+ * Writes the refunded total into the donation's row. Safe to run repeatedly:
+ * it only writes when the total grows, so a repeated or late event for an
+ * earlier partial refund changes nothing. Throws when the donation isn't
+ * recorded yet, so Stripe retries once the checkout event has been handled.
+ */
+export async function recordRefund(refund: Refund, deps: RefundDeps): Promise<void> {
+  const log = deps.logger.child({ paymentIntentId: refund.paymentIntentId });
+  const sessionId = await deps.payments.findCheckoutSessionId(refund.paymentIntentId);
+  if (!sessionId) {
+    log.info('Ignored refund for a payment that no Checkout Session created');
+    return;
+  }
+
+  await oneAtATime(sessionId, async () => {
+    const entry = await deps.ledger.find(sessionId);
+    if (!entry) {
+      throw new Error(`Refund for checkout session ${sessionId}, which is not recorded yet`);
+    }
+    if (entry.refundedCents >= refund.refundedCents) {
+      log.info({ sessionId, row: entry.row }, 'Refund already recorded');
+      return;
+    }
+    await deps.ledger.markRefunded(entry, refund.refundedCents, refund.at);
+    log.info({ sessionId, row: entry.row, refundedCents: refund.refundedCents }, 'Refund recorded');
+  });
 }

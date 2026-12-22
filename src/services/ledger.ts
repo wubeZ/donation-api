@@ -5,6 +5,8 @@ export interface LedgerEntry {
   /** 1-based row number in the sheet. */
   row: number;
   receiptSentAt: string | null;
+  /** Total refunded so far, in cents. 0 when nothing was refunded. */
+  refundedCents: number;
 }
 
 /**
@@ -15,6 +17,8 @@ export interface DonationLedger {
   find(sessionId: string): Promise<LedgerEntry | null>;
   append(donation: Donation): Promise<LedgerEntry>;
   markReceiptSent(entry: LedgerEntry, at: Date): Promise<void>;
+  /** Stores the total refunded so far and when the latest refund happened. */
+  markRefunded(entry: LedgerEntry, refundedCents: number, at: Date): Promise<void>;
 }
 
 export const HEADER = [
@@ -25,7 +29,12 @@ export const HEADER = [
   'Amount',
   'Currency',
   'Receipt sent at',
+  'Refunded',
+  'Refunded at',
 ];
+
+/** Reads a money cell written as major units (19.99) back into cents. */
+const toCentsFromCell = (value: unknown) => Math.round(Number(value || 0) * 100);
 
 function toRow(donation: Donation, at: Date): (string | number)[] {
   return [
@@ -35,6 +44,8 @@ function toRow(donation: Donation, at: Date): (string | number)[] {
     donation.donorEmail,
     donation.amountCents / 100,
     donation.currency.toUpperCase(),
+    '',
+    '',
     '',
   ];
 }
@@ -66,11 +77,13 @@ export function createGoogleSheetsLedger(options: {
           requestBody: { requests: [{ addSheet: { properties: { title: tab } } }] },
         });
       }
-      const header = await values.get({ spreadsheetId, range: `${tab}!A1:G1` });
-      if (!header.data.values?.length) {
+      // Sheets made before refunds were added have 7 header cells. Writing the
+      // whole row adds the two refund columns and leaves the data rows alone.
+      const header = await values.get({ spreadsheetId, range: `${tab}!A1:I1` });
+      if ((header.data.values?.[0]?.length ?? 0) < HEADER.length) {
         await values.update({
           spreadsheetId,
-          range: `${tab}!A1:G1`,
+          range: `${tab}!A1:I1`,
           valueInputOption: 'RAW',
           requestBody: { values: [HEADER] },
         });
@@ -85,11 +98,19 @@ export function createGoogleSheetsLedger(options: {
   return {
     async find(sessionId) {
       await ensureReady();
-      const res = await values.get({ spreadsheetId, range: `${tab}!B:G` });
+      const res = await values.get({
+        spreadsheetId,
+        range: `${tab}!B:H`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+      });
       const rows = res.data.values ?? [];
       const index = rows.findIndex((r) => r[0] === sessionId);
       if (index === -1) return null;
-      return { row: index + 1, receiptSentAt: rows[index]?.[5] || null };
+      return {
+        row: index + 1,
+        receiptSentAt: rows[index]?.[5] || null,
+        refundedCents: toCentsFromCell(rows[index]?.[6]),
+      };
     },
 
     async append(donation) {
@@ -97,7 +118,7 @@ export function createGoogleSheetsLedger(options: {
       // RAW stops the Sheets API from evaluating donor input such as "=HYPERLINK(...)".
       const res = await values.append({
         spreadsheetId,
-        range: `${tab}!A:G`,
+        range: `${tab}!A:I`,
         valueInputOption: 'RAW',
         insertDataOption: 'INSERT_ROWS',
         requestBody: { values: [toRow(donation, new Date())] },
@@ -105,7 +126,7 @@ export function createGoogleSheetsLedger(options: {
       const range = res.data.updates?.updatedRange ?? '';
       const row = Number(/(\d+):/.exec(range)?.[1]);
       if (!row) throw new Error(`Unexpected range from Sheets append: ${range}`);
-      return { row, receiptSentAt: null };
+      return { row, receiptSentAt: null, refundedCents: 0 };
     },
 
     async markReceiptSent(entry, at) {
@@ -114,6 +135,15 @@ export function createGoogleSheetsLedger(options: {
         range: `${tab}!G${entry.row}`,
         valueInputOption: 'RAW',
         requestBody: { values: [[at.toISOString()]] },
+      });
+    },
+
+    async markRefunded(entry, refundedCents, at) {
+      await values.update({
+        spreadsheetId,
+        range: `${tab}!H${entry.row}:I${entry.row}`,
+        valueInputOption: 'RAW',
+        requestBody: { values: [[refundedCents / 100, at.toISOString()]] },
       });
     },
   };
@@ -127,15 +157,26 @@ export function createMemoryLedger() {
     async find(sessionId) {
       const index = rows.findIndex((r) => r[1] === sessionId);
       if (index === -1) return null;
-      return { row: index + 1, receiptSentAt: (rows[index]?.[6] as string) || null };
+      return {
+        row: index + 1,
+        receiptSentAt: (rows[index]?.[6] as string) || null,
+        refundedCents: toCentsFromCell(rows[index]?.[7]),
+      };
     },
     async append(donation) {
       rows.push(toRow(donation, new Date()));
-      return { row: rows.length, receiptSentAt: null };
+      return { row: rows.length, receiptSentAt: null, refundedCents: 0 };
     },
     async markReceiptSent(entry, at) {
       const row = rows[entry.row - 1];
       if (row) row[6] = at.toISOString();
+    },
+    async markRefunded(entry, refundedCents, at) {
+      const row = rows[entry.row - 1];
+      if (row) {
+        row[7] = refundedCents / 100;
+        row[8] = at.toISOString();
+      }
     },
   };
   return ledger;

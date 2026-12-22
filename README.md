@@ -18,6 +18,7 @@ The [walkthrough](docs/walkthrough.md) follows one test donation from the form t
 - Checks every webhook's Stripe signature and rejects anything Stripe didn't sign.
 - Records each donation once. Retried and duplicated webhook deliveries, including two arriving at the same server together, never add a second row or send a second email.
 - Waits for delayed payment methods, such as bank debits, to clear before recording them.
+- Writes refunds made in the Stripe dashboard into the donation's row, including partial refunds.
 - Writes to Google Sheets as plain text, so a donor name like `=HYPERLINK(...)` never runs as a formula. Without Sheets, it keeps donations in memory.
 - Runs in Docker Compose behind nginx, with rate limiting, security headers and config checked at startup.
 - Tests the whole flow in CI against stripe-mock and Mailpit, with no secrets.

@@ -45,6 +45,7 @@ describe('POST /create', () => {
         createCheckoutSession: async () => {
           throw new Error('Stripe is down');
         },
+        findCheckoutSessionId: async () => null,
         constructEvent: () => {
           throw new Error('unused');
         },

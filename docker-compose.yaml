@@ -42,6 +42,6 @@ services:
     command: >
       listen
       --forward-to http://reverse-proxy:8080/webhook
-      --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed
+      --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,charge.refunded
     depends_on:
       - reverse-proxy

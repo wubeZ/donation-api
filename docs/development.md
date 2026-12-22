@@ -27,6 +27,7 @@ The tests sign webhook payloads with a test-only secret, so they exercise the re
 - pending payments
 - duplicate and concurrent deliveries
 - a failed email being sent on Stripe's retry without a second row
+- full, partial, repeated and out-of-order refunds, and a refund that arrives before its donation
 - the receipt template, including HTML escaping of the donor's name
 - config parsing, security headers, CORS and the rate limit
 

@@ -19,6 +19,8 @@ export interface CheckoutSession {
 /** The subset of Stripe the API uses, so tests can swap in a fake. */
 export interface Payments {
   createCheckoutSession(input: CheckoutInput): Promise<CheckoutSession>;
+  /** Returns the id of the Checkout Session that created a payment, or null if none did. */
+  findCheckoutSessionId(paymentIntentId: string): Promise<string | null>;
   /** Verifies the Stripe-Signature header and parses the event. Throws on a bad signature. */
   constructEvent(payload: Buffer | string, signature: string): Stripe.Event;
 }
@@ -50,6 +52,14 @@ export function createStripePayments(options: {
         metadata: { donorName: input.donorName, donorEmail: input.donorEmail },
       });
       return { id: session.id, url: session.url };
+    },
+
+    async findCheckoutSessionId(paymentIntentId) {
+      const sessions = await stripe.checkout.sessions.list({
+        payment_intent: paymentIntentId,
+        limit: 1,
+      });
+      return sessions.data[0]?.id ?? null;
     },
 
     constructEvent(payload, signature) {

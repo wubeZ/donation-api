@@ -3,7 +3,12 @@ import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { donationFromSession, recordDonation } from './donations.ts';
+import {
+  donationFromSession,
+  recordDonation,
+  recordRefund,
+  refundFromCharge,
+} from './donations.ts';
 import type { Logger } from './logger.ts';
 import type { DonationLedger } from './services/ledger.ts';
 import type { Mailer } from './services/mailer.ts';
@@ -64,6 +69,15 @@ export function createApp(deps: AppDeps): express.Express {
       case 'checkout.session.async_payment_failed':
         logger.warn({ sessionId: event.data.object.id }, 'Delayed payment failed');
         break;
+      case 'charge.refunded': {
+        const refund = refundFromCharge(event.data.object, event.created);
+        if (!refund) {
+          logger.info({ chargeId: event.data.object.id }, 'Ignored refund with no payment intent');
+          break;
+        }
+        await recordRefund(refund, { payments, ledger, logger });
+        break;
+      }
       default:
         logger.debug({ type: event.type }, 'Ignored webhook event');
     }
