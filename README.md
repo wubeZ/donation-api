@@ -50,6 +50,7 @@ The API runs anywhere Docker runs. Switch to a live Stripe key, add a webhook en
 - [Deploy](docs/deploy.md): going live with real payments
 - [Development](docs/development.md): running without Docker, tests, CI and the project layout
 - [Security](SECURITY.md): how to report a vulnerability and how the API protects payments
+- [Changelog](CHANGELOG.md): what each release changed
 
 ## Known limitations
 

@@ -1,6 +1,6 @@
 {
   "name": "donation-api",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Express API that takes donations through Stripe Checkout, logs them to Google Sheets, and emails receipts.",
   "repository": "github:wubeZ/donation-api",

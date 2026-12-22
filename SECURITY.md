@@ -8,7 +8,7 @@ Once a fix is ready, I publish it with an advisory that credits you, unless you'
 
 ## Supported versions
 
-Fixes go to the latest commit on `main`. There are no older release lines to patch.
+Fixes go into the next release. Only the latest release gets fixes, so upgrade to it before you report.
 
 ## How the API protects payments
 
