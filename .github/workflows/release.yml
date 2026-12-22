@@ -62,6 +62,9 @@ jobs:
             echo "CHANGELOG.md has no section for $version" >&2
             exit 1
           fi
+          # Links in CHANGELOG.md are relative to the repo root. A release page
+          # sits under /releases/tag/, so point them at the files on main.
+          sed -i -E "s#\]\((docs/[^)]*|[A-Z]+\.md)\)#](https://github.com/${GITHUB_REPOSITORY}/blob/main/\1)#g" notes.md
           printf '\n## Docker image\n\n```sh\ndocker pull ghcr.io/wubez/donation-api:%s\n```\n' "$version" >> notes.md
       - name: Create the release
         env:
