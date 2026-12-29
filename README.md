@@ -19,6 +19,7 @@ The [walkthrough](docs/walkthrough.md) follows one test donation from the form t
 - Keeps donations in Postgres or Google Sheets, or in memory for a quick try. Sheets cells are written as plain text, so a donor name like `=HYPERLINK(...)` never runs as a formula.
 - Runs in Docker Compose behind nginx, with rate limiting, security headers and config checked at startup.
 - Tests the whole flow in CI against stripe-mock, Mailpit and Postgres, with no secrets.
+- Fails a pull request that adds an install script or another file that runs on its own, using [dontrun](https://github.com/wubeZ/dontrun).
 
 ## Quick start
 
