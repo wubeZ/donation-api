@@ -57,7 +57,7 @@ services:
 
   # Forwards Stripe test-mode events to the webhook through nginx.
   stripe-cli:
-    image: stripe/stripe-cli:v1.55.17
+    image: stripe/stripe-cli:v1.57.0
     profiles: [dev]
     environment:
       STRIPE_API_KEY: ${STRIPE_SECRET_KEY}
