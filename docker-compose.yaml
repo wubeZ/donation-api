@@ -33,7 +33,7 @@ services:
   # Started with `make dev-postgres`. Set DATABASE_URL in .env to use it:
   # postgres://donations:donations@postgres:5432/donations
   postgres:
-    image: postgres:18.1-alpine
+    image: postgres:19.0-alpine
     profiles: [postgres]
     environment:
       POSTGRES_USER: donations
