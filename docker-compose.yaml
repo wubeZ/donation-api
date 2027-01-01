@@ -50,7 +50,7 @@ services:
 
   # Catches outgoing email. Inbox at http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     profiles: [dev]
     ports:
       - "8025:8025"
